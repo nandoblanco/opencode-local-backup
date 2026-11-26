@@ -78,8 +78,8 @@
 .oc-lb-search-box {
   display: flex;
   align-items: center;
-  flex: 1 1 14rem;
-  min-width: 11rem;
+  flex: 1 1 10rem;
+  min-width: 8rem;
   height: 1.875rem;
   padding: 0 0.55rem;
   border-radius: 0.375rem;
@@ -241,9 +241,86 @@
   overflow: hidden;
 }
 
+.oc-lb-root-panel {
+  container-type: inline-size;
+}
+
 .oc-lb-root-panel .oc-lb-split {
-  grid-template-columns: 1fr;
-  grid-template-rows: minmax(11rem, 44%) minmax(0, 56%);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.oc-lb-root-panel .oc-lb-list-pane,
+.oc-lb-root-panel .oc-lb-preview-pane {
+  min-width: 0;
+}
+
+.oc-lb-root-panel .oc-lb-preview-pane,
+.oc-lb-root-panel.is-detail .oc-lb-list-pane {
+  display: none;
+}
+
+.oc-lb-root-panel.is-detail .oc-lb-preview-pane {
+  display: flex;
+}
+
+.oc-lb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: none;
+  background: transparent;
+  color: var(--oc-lb-text-muted);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 0.1rem 0.3rem 0.1rem 0;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.oc-lb-back:hover {
+  color: var(--oc-lb-text-strong);
+}
+
+.oc-lb-back:focus-visible {
+  outline: 2px solid var(--oc-lb-border-focus);
+}
+
+.oc-lb-root-modal .oc-lb-back {
+  display: none;
+}
+
+@container (min-width: 640px) {
+  .oc-lb-root-panel .oc-lb-split {
+    grid-template-columns: minmax(14rem, 38%) minmax(0, 1fr);
+  }
+
+  .oc-lb-root-panel .oc-lb-list-pane,
+  .oc-lb-root-panel.is-detail .oc-lb-list-pane {
+    display: flex;
+    border-right: 1px solid var(--oc-lb-border-muted);
+    border-bottom: none;
+  }
+
+  .oc-lb-root-panel .oc-lb-preview-pane {
+    display: flex;
+  }
+
+  .oc-lb-root-panel .oc-lb-back {
+    display: none;
+  }
+}
+
+.oc-lb-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.72rem;
+  color: var(--oc-lb-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .oc-lb-list-pane {
@@ -370,6 +447,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--v2-font-family-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+  direction: rtl;
+  text-align: left;
+}
+
+.oc-lb-row-sub > span {
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 .oc-lb-meta-card {
@@ -625,7 +709,7 @@
 
 @media (max-width: 768px) {
   .oc-lb-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(11rem, 44%) minmax(0, 56%);
   }
 

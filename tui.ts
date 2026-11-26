@@ -684,11 +684,12 @@ function createTuiRenderer() {
           borderColor: () => theme().border.base,
           paddingBottom: 0,
           flexShrink: 0,
-          width: "100%"
+          width: "100%",
+          gap: 2
         },
         el(
           "box",
-          { flexDirection: "row", gap: 2, alignItems: "center", flexShrink: 0 },
+          { flexDirection: "row", gap: 2, alignItems: "center", flexShrink: 1, minWidth: 0 },
           el(
             "text",
             {
@@ -703,7 +704,8 @@ function createTuiRenderer() {
             "text",
             {
               wrapMode: "none",
-              flexShrink: 0,
+              flexShrink: 1,
+              truncate: true,
               fg: () => theme().text.muted
             },
             () => props.context.ui.format.path(props.workspaceDir)
@@ -716,7 +718,7 @@ function createTuiRenderer() {
             flexShrink: 0,
             fg: () => theme().text.muted
           },
-          "[↑↓] select  [Enter] actions  [Tab] pane  [Esc] close"
+          "[Enter] actions  [Tab] pane  [Esc] close"
         )
       ),
 
@@ -800,7 +802,7 @@ function createTuiRenderer() {
             },
             () =>
               statusMsg() ||
-              `${filtered().length} of ${allEntries().length} snapshots · 0 tokens`
+              `${filtered().length} of ${allEntries().length} snapshots`
           )
         ),
         // Colored Filter Pills Row
@@ -881,7 +883,7 @@ function createTuiRenderer() {
               ),
               el(
                 "box",
-                { flexDirection: "row", flexWrap: "wrap", gap: 2 },
+                { flexDirection: "row", flexWrap: "wrap", columnGap: 2, rowGap: 0 },
                 // Option 1: Restore
                 el(
                   "box",
@@ -969,7 +971,7 @@ function createTuiRenderer() {
                         actionChoice() === 2 ? TextAttributes.BOLD : undefined
                     },
                     () =>
-                      `${actionChoice() === 2 ? "▸ " : "  "}[3] Open diff in editor (backup vs current)`
+                      `${actionChoice() === 2 ? "▸ " : "  "}[3] Diff in editor`
                   )
                 )
               )
@@ -1017,19 +1019,22 @@ function createTuiRenderer() {
               border: ["bottom"],
               borderColor: () => theme().border.base,
               paddingX: 1,
-              flexShrink: 0
+              flexShrink: 0,
+              gap: 2
             },
             el(
               "text",
               {
+                wrapMode: "none",
+                flexShrink: 0,
                 fg: () => theme().text.action.primary.base,
                 attributes: TextAttributes.BOLD
               },
-              "◈ BACKUP SNAPSHOTS"
+              "◈ SNAPSHOTS"
             ),
             el(
               "text",
-              { fg: () => theme().text.muted },
+              { wrapMode: "none", flexShrink: 1, minWidth: 0, truncate: true, fg: () => theme().text.muted },
               () => `tool:${toolFilter()} · date:${dateFilter()}`
             )
           ),
@@ -1178,19 +1183,22 @@ function createTuiRenderer() {
               border: ["bottom"],
               borderColor: () => theme().border.base,
               marginBottom: 1,
-              flexShrink: 0
+              flexShrink: 0,
+              gap: 2
             },
             el(
               "text",
               {
+                wrapMode: "none",
+                flexShrink: 0,
                 fg: () => theme().text.action.primary.base,
                 attributes: TextAttributes.BOLD
               },
-              "◈ SNAPSHOT & DIFF PREVIEW"
+              "◈ DIFF PREVIEW"
             ),
             el(
               "text",
-              { fg: () => theme().text.muted },
+              { wrapMode: "none", flexShrink: 1, minWidth: 0, truncate: true, fg: () => theme().text.muted },
               () =>
                 selectedEntry()
                   ? `${formatBytes(selectedEntry()?.size ?? 0)} · ${formatAge(selectedEntry()?.timeMs ?? 0)}`
@@ -1238,13 +1246,18 @@ function createTuiRenderer() {
                       {
                         flexDirection: "row",
                         justifyContent: "space-between",
+                        gap: 2,
                         width: "100%"
                       },
                       el(
                         "text",
                         {
                           fg: () => theme().text.base,
-                          attributes: TextAttributes.BOLD
+                          attributes: TextAttributes.BOLD,
+                          wrapMode: "none",
+                          flexShrink: 1,
+                          minWidth: 0,
+                          truncate: true
                         },
                         () => selectedEntry()?.relativePath ?? ""
                       ),
@@ -1252,10 +1265,11 @@ function createTuiRenderer() {
                         "text",
                         {
                           fg: () => theme().text.action.primary.base,
-                          attributes: TextAttributes.BOLD
+                          attributes: TextAttributes.BOLD,
+                          wrapMode: "none",
+                          flexShrink: 0
                         },
-                        () =>
-                          `[${(selectedEntry()?.tool || "auto").toUpperCase()} · ${formatBytes(selectedEntry()?.size ?? 0)} · ${formatAge(selectedEntry()?.timeMs ?? 0)}]`
+                        () => `[${(selectedEntry()?.tool || "auto").toUpperCase()}]`
                       )
                     ),
                     el(

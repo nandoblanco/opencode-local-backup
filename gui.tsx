@@ -186,6 +186,8 @@ function BackupManagerView(props: {
   const [toolFilter, setToolFilter] = createSignal<ToolFilter>("all");
   const [dateFilter, setDateFilter] = createSignal<DateFilter>("all");
   const [selectedIndex, setSelectedIndex] = createSignal(0);
+  const [view, setView] = createSignal<"list" | "detail">("list");
+  const [visibleCount, setVisibleCount] = createSignal(200);
   const [loading, setLoading] = createSignal(true);
   const [diffLoading, setDiffLoading] = createSignal(false);
   const [diffState, setDiffState] = createSignal<{
@@ -194,6 +196,7 @@ function BackupManagerView(props: {
     lines: BackupDiffLineDto[];
   } | null>(null);
   const [confirmRestoreModal, setConfirmRestoreModal] = createSignal(false);
+  const [confirmPrune, setConfirmPrune] = createSignal(false);
   const [statusMsg, setStatusMsg] = createSignal<{
     text: string;
     kind: "ok" | "warn" | "err";
@@ -233,7 +236,7 @@ function BackupManagerView(props: {
       const res = await rpc.list({
         rootDir: useWorkspace ? workspaceDir() : undefined,
         includeSubprojects: true,
-        limit: 500,
+        limit: 100000,
       });
       setScanRoot(res.scanRoot || "");
       setWorkspaceDir(res.workspaceDir || "");
@@ -290,6 +293,17 @@ function BackupManagerView(props: {
     if (selectedIndex() >= list.length) {
       setSelectedIndex(Math.max(0, list.length - 1));
     }
+  });
+
+  createEffect(() => {
+    filteredEntries();
+    setVisibleCount(200);
+  });
+
+  const visibleEntries = createMemo(() => {
+    const list = filteredEntries();
+    const count = Math.max(visibleCount(), selectedIndex() + 1);
+    return list.length > count ? list.slice(0, count) : list;
   });
 
   const selectedEntry = createMemo(() => {
@@ -518,6 +532,18 @@ function BackupManagerView(props: {
       return;
     }
 
+    if (confirmPrune()) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setConfirmPrune(false);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        setConfirmPrune(false);
+        void handlePruneNow();
+      }
+      return;
+    }
+
     if (e.ctrlKey || e.metaKey) {
       const k = e.key.toLowerCase();
       if (k === "t") {
@@ -537,7 +563,8 @@ function BackupManagerView(props: {
       }
       if (k === "d") {
         e.preventDefault();
-        void handlePruneNow();
+        if (settings().retentionDays > 0) setConfirmPrune(true);
+        else void handlePruneNow();
         return;
       }
       if (k === "o") {
@@ -551,6 +578,12 @@ function BackupManagerView(props: {
         void handleOpenDiff();
         return;
       }
+    }
+
+    if (e.key === "Escape" && view() === "detail") {
+      e.preventDefault();
+      setView("list");
+      return;
     }
 
     if (e.key === "ArrowDown") {
@@ -586,7 +619,7 @@ function BackupManagerView(props: {
 
   return (
     <div
-      class={`oc-lb-root ${props.surface === "panel" ? "oc-lb-root-panel" : "oc-lb-root-modal"}`}
+      class={`oc-lb-root ${props.surface === "panel" ? "oc-lb-root-panel" : "oc-lb-root-modal"}${view() === "detail" ? " is-detail" : ""}`}
       data-scheme={colorScheme()}
       onKeyDown={handleKeyDown}
       tabIndex={-1}
@@ -601,7 +634,7 @@ function BackupManagerView(props: {
               ref={searchInputRef}
               type="text"
               class="oc-lb-search-input"
-              placeholder="Filter backups by file path, project, snapshot ID, or slug..."
+              placeholder="Filter by file, project, or snapshot..."
               value={query()}
               onInput={(e) => {
                 setQuery(e.currentTarget.value);
@@ -670,18 +703,21 @@ function BackupManagerView(props: {
           <ui.Button
             variant="ghost"
             size="small"
-            onClick={() => void handlePruneNow()}
+            onClick={() => {
+              if (settings().retentionDays > 0) setConfirmPrune(true);
+              else void handlePruneNow();
+            }}
           >
             Prune
           </ui.Button>
 
-          <ui.Button
+          <ui.IconButton
+            icon="outline-rotate-clockwise"
+            label="Refresh"
             variant="ghost"
             size="small"
             onClick={() => void refreshBackups(selectedEntry()?.id)}
-          >
-            Refresh
-          </ui.Button>
+          />
         </div>
 
         <div class="oc-lb-active-chips">
@@ -743,15 +779,23 @@ function BackupManagerView(props: {
                   </div>
                 }
               >
-                <For each={filteredEntries()}>
+                <For each={visibleEntries()}>
                   {(entry, idx) => {
                     const isSelected = () => idx() === selectedIndex();
-                    const relBackup = () => getBackupDisplayPath(entry.backupPath);
+                    const relOriginal = () => {
+                      const rel = entry.relativePath.replace(/\\/g, "/");
+                      const slash = rel.lastIndexOf("/");
+                      const dir = slash > 0 ? rel.slice(0, slash) : "";
+                      return `${entry.root.replace(/\\/g, "/")}${dir ? "/" + dir : ""}`;
+                    };
                     return (
                       <div
                         ref={(el) => rowRefs.set(idx(), el)}
                         class={`oc-lb-row ${isSelected() ? "is-selected" : ""}`}
-                        onClick={() => setSelectedIndex(idx())}
+                        onClick={() => {
+                          setSelectedIndex(idx());
+                          setView("detail");
+                        }}
                         onDblClick={() => {
                           setSelectedIndex(idx());
                           setConfirmRestoreModal(true);
@@ -760,7 +804,7 @@ function BackupManagerView(props: {
                         <div class="oc-lb-row-top">
                           <span class="oc-lb-row-title" title={entry.relativePath}>
                             <HighlightedText
-                              text={entry.relativePath}
+                              text={entry.fileName}
                               terms={queryTerms()}
                             />
                           </span>
@@ -769,17 +813,33 @@ function BackupManagerView(props: {
                           </span>
                           <span class="oc-lb-row-age">{formatAge(entry.timeMs)}</span>
                         </div>
-                        <div class="oc-lb-row-sub" title={entry.backupPath}>
-                          ↳{" "}
-                          <HighlightedText
-                            text={relBackup()}
-                            terms={queryTerms()}
-                          />
+                        <div class="oc-lb-row-sub" title={entry.originalPath}>
+                          <span>
+                            <HighlightedText
+                              text={relOriginal()}
+                              terms={queryTerms()}
+                            />
+                          </span>
                         </div>
                       </div>
                     );
                   }}
                 </For>
+                <Show when={filteredEntries().length > visibleEntries().length}>
+                  <div class="oc-lb-more">
+                    <span>
+                      Showing {visibleEntries().length.toLocaleString()} of{" "}
+                      {filteredEntries().length.toLocaleString()}
+                    </span>
+                    <ui.Button
+                      variant="neutral"
+                      size="small"
+                      onClick={() => setVisibleCount((c) => c + 200)}
+                    >
+                      Load more
+                    </ui.Button>
+                  </div>
+                </Show>
               </Show>
             </Show>
           </div>
@@ -787,6 +847,14 @@ function BackupManagerView(props: {
 
         <div class="oc-lb-preview-pane">
           <div class="oc-lb-pane-header">
+            <button
+              type="button"
+              class="oc-lb-back"
+              title="Back to snapshots (Esc)"
+              onClick={() => setView("list")}
+            >
+              ← Back
+            </button>
             <span>SNAPSHOT DETAILS & UNIFIED DIFF</span>
             <Show when={selectedEntry()}>
               {(entry) => <span>{formatBytes(entry().size)}</span>}
@@ -893,25 +961,14 @@ function BackupManagerView(props: {
                         }
                       >
                         <For each={d().lines}>
-                          {(line) => {
-                            const prefix =
-                              line.type === "add"
-                                ? "+ "
-                                : line.type === "del"
-                                  ? "- "
-                                  : line.type === "hunk"
-                                    ? ""
-                                    : "  ";
-                            return (
-                              <div class={`oc-lb-diff-line oc-lb-diff-${line.type}`}>
-                                {prefix}
-                                <HighlightedText
-                                  text={line.text}
-                                  terms={queryTerms()}
-                                />
-                              </div>
-                            );
-                          }}
+                          {(line) => (
+                            <div class={`oc-lb-diff-line oc-lb-diff-${line.type}`}>
+                              <HighlightedText
+                                text={line.text}
+                                terms={queryTerms()}
+                              />
+                            </div>
+                          )}
                         </For>
                       </Show>
                     )}
@@ -976,6 +1033,41 @@ function BackupManagerView(props: {
             </div>
           </div>
         )}
+      </Show>
+
+      <Show when={confirmPrune()}>
+        <div class="oc-lb-modal-backdrop" onClick={() => setConfirmPrune(false)}>
+          <div class="oc-lb-modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3 class="oc-lb-modal-title">Prune Old Snapshots?</h3>
+            <p class="oc-lb-modal-desc">
+              This permanently deletes{" "}
+              <strong>
+                {new Set(
+                  allEntries()
+                    .filter((entry) => Date.now() - entry.timeMs > settings().retentionDays * 24 * 60 * 60 * 1000)
+                    .map((entry) => `${entry.root}|${entry.snapshotId}`),
+                ).size}
+              </strong>{" "}
+              snapshot folder(s) older than {settings().retentionDays}d under{" "}
+              <code>{scopeMode() === "workspace" && workspaceDir() ? workspaceDir() : scanRoot() || "workspace"}</code>. This cannot be undone.
+            </p>
+            <div class="oc-lb-modal-actions">
+              <ui.Button variant="ghost" size="small" onClick={() => setConfirmPrune(false)}>
+                Cancel (Esc)
+              </ui.Button>
+              <ui.Button
+                variant="danger"
+                size="small"
+                onClick={() => {
+                  setConfirmPrune(false);
+                  void handlePruneNow();
+                }}
+              >
+                Delete Snapshots (Enter)
+              </ui.Button>
+            </div>
+          </div>
+        </div>
       </Show>
     </div>
   );

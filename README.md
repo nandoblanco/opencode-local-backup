@@ -6,7 +6,7 @@
 
 ## OpenCode Desktop Support
 
-**Now available in OpenCode Desktop as well as the TUI.** Browse snapshots in a persistent Backups side panel, preview unified diffs, and restore files with confirmation, without a model turn. Press `Ctrl+Shift+B` to open or focus the panel, or `Ctrl+Alt+B` to toggle it. When no session is active, the manager opens in a fallback dialog.
+**Now available in OpenCode Desktop as well as the TUI.** Browse snapshots in a persistent Backups side panel (side-by-side at 640px and wider, or list-to-preview with a `Back` button in narrow panels), preview unified diffs, and restore files or prune old snapshots with confirmation, without a model turn. Press `Ctrl+Shift+B` to open or focus the panel, or `Ctrl+Alt+B` to toggle it. When no session is active, the manager opens in a fallback dialog.
 
 One global OpenCode V2 plugin entry loads the server, TUI, and Desktop integration together. Existing automatic pre-edit backups remain available across both interfaces; see [Installation](#installation) for setup.
 
@@ -123,9 +123,9 @@ Type search terms in the search bar to filter across all discovered snapshots, o
 
 | Syntax | Description | Example |
 | :--- | :--- | :--- |
-| `term1 term2` | Multi-term AND substring match across relative file path, `.backups` folder path, original path, project root, snapshot ID, and slug | `globex index.html` |
+| `term1 term2` | Multi-term AND substring match across relative file path, `.backups` folder path, original path, project root, snapshot ID, and slug | `storefront index.html` |
 | `<filename>` | Filter snapshots for a specific file name or extension | `tui.ts` |
-| `<project-folder>` | Filter snapshots belonging to a specific project or client subfolder | `acme` |
+| `<project-folder>` | Filter snapshots belonging to a specific project or client subfolder | `storefront` |
 | `auto-edit` / `pre-restore` | Filter snapshots by slug or tool prefix (or press `Ctrl+T` to cycle the `tool:` pill) | `pre-restore` |
 
 ## Keyboard Shortcuts (`/backups`)
@@ -243,7 +243,7 @@ When pruning runs (`pruneOldBackups(rootDir, retentionDays)`):
 4. **OpenCode Desktop GUI & Typed RPC Bridge (`gui.tsx`, `gui.css`, `rpc.js`)**:
    - Registers `BackupRpc` (`list`, `diff`, `restore`, `openFile`, `openDiff`, `prune`, `updateSettings`) on the server plugin (`ctx.rpc.register(BackupRpc, ...)`).
     - Bundles `gui.tsx` and `gui.css` into `dist/gui-experimental.cjs` via `@opencode/plugin/gui/vite` (`npm run build:gui`). `/backups` and `Ctrl+Shift+B` open/focus the persistent side panel; `Ctrl+Alt+B` toggles it. Without an active session, commands open an `x-large` fallback dialog. The GUI registers a `session.panel` menu item and titlebar/vertical-tabs quick buttons.
-    - Desktop `list` requests default to a maximum of 1,000 entries; this is separate from the uncapped default in the underlying `listBackups()` function. RPC methods are separate from the two LLM tools below.
+    - Desktop `list` requests load up to 100,000 snapshots (rendering 200 rows at a time with `Load more`), show the original file folder in each row, and ask for confirmation before pruning snapshot folders (`Prune` / `Ctrl+D`). RPC methods are separate from the two LLM tools below.
 
 ### 7. Agent Tools Registered by the Server Plugin
 
