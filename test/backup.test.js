@@ -242,24 +242,31 @@ test("OpenCode server plugin hooks execute.before and backs up edited files auto
   }
 });
 
-test("installPlugin writes plugin entry into opencode.jsonc and cli.json", async function () {
+test("installPlugin writes V2 plugin entry into opencode.jsonc only", async function () {
   const tmpConfig = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-local-backup-cfg-"));
+  const tmpConfigOpts = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-local-backup-cfg-opts-"));
   try {
     const res1 = await installPlugin({ configDir: tmpConfig });
     assert.equal(res1.serverStatus, "created");
-    assert.equal(res1.cliStatus, "created");
+    assert.equal(fs.existsSync(path.join(tmpConfig, "cli.json")), false);
 
     const cliHost = ["open", "code"].join("") + ".ai";
     const serverJson = JSON.parse(fs.readFileSync(res1.serverConfigFile, "utf8"));
-    const cliJson = JSON.parse(fs.readFileSync(res1.cliConfigFile, "utf8"));
     assert.equal(serverJson.$schema, "https://" + cliHost + "/config.json");
-    assert.equal(cliJson.$schema, "https://" + cliHost + "/v2/cli.json");
+    assert.deepEqual(serverJson.plugins, ["@nandoblanco/opencode-local-backup"]);
 
     const res2 = await installPlugin({ configDir: tmpConfig });
     assert.equal(res2.serverStatus, "already-present");
-    assert.equal(res2.cliStatus, "already-present");
+
+    const resOpts = await installPlugin({ configDir: tmpConfigOpts, retentionDays: 14 });
+    assert.equal(resOpts.serverStatus, "created");
+    const optsJson = JSON.parse(fs.readFileSync(resOpts.serverConfigFile, "utf8"));
+    assert.deepEqual(optsJson.plugins, [
+      { package: "@nandoblanco/opencode-local-backup", options: { retentionDays: 14 } }
+    ]);
   } finally {
     fs.rmSync(tmpConfig, { recursive: true, force: true });
+    fs.rmSync(tmpConfigOpts, { recursive: true, force: true });
   }
 });
 

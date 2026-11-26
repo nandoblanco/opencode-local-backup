@@ -298,8 +298,8 @@ async function installPlugin(options) {
   const pkgName = "@nandoblanco/opencode-local-backup";
   const matchKey = "opencode-local-backup";
   const entryStr = opts.retentionDays
-    ? '["' + pkgName + '", { "retentionDays": ' + Number(opts.retentionDays) + " }]"
-    : '"' + pkgName + '"';
+    ? JSON.stringify({ package: pkgName, options: { retentionDays: Number(opts.retentionDays) } })
+    : JSON.stringify(pkgName);
 
   const jsoncPath = path.join(configDir, cliName + ".jsonc");
   const jsonPath = path.join(configDir, cliName + ".json");
@@ -309,17 +309,9 @@ async function installPlugin(options) {
       ? jsonPath
       : jsoncPath;
 
-  const cliConfigFile = path.join(configDir, "cli.json");
-
   const serverStatus = addPluginToJsoncFile(
     serverConfigFile,
     "https://" + cliName + ".ai/config.json",
-    entryStr,
-    matchKey
-  );
-  const cliStatus = addPluginToJsoncFile(
-    cliConfigFile,
-    "https://" + cliName + ".ai/v2/cli.json",
     entryStr,
     matchKey
   );
@@ -327,9 +319,7 @@ async function installPlugin(options) {
   return {
     configDir: configDir,
     serverConfigFile: serverConfigFile,
-    serverStatus: serverStatus,
-    cliConfigFile: cliConfigFile,
-    cliStatus: cliStatus
+    serverStatus: serverStatus
   };
 }
 
@@ -1475,8 +1465,7 @@ if (isDirectRun) {
     installPlugin({ configDir: customConfigDir || undefined }).then(function (res) {
       const settingsInfo = writeBackupSettings({}, customConfigDir || undefined);
       console.log("opencode-local-backup installed:");
-      console.log("  Server config:   " + res.serverConfigFile + " (" + res.serverStatus + ")");
-      console.log("  TUI config:      " + res.cliConfigFile + " (" + res.cliStatus + ")");
+      console.log("  Config file:     " + res.serverConfigFile + " (" + res.serverStatus + ")");
       console.log("  Settings file:   " + settingsInfo.filePath + " (retentionDays=" + settingsInfo.settings.retentionDays + ")");
     }).catch(function (err) {
       console.error("Install failed:", err);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 (2026-11-26)
+
+- Updated `installPlugin` (`index.js`) to write only to `opencode.jsonc` using OpenCode V2 object syntax (`{ "package", "options" }`) instead of duplicating entries into `cli.json` or emitting V1 tuple syntax, and standardized `README.md` to lead with `opencode plugin add`.
+
 ## 1.1.2 (2026-11-26)
 
 - Fixed the Desktop side panel overflowing its container: long backup paths stretched the grid so `Restore File`, `Open Backup`, `Diff in Editor`, row badges and ages rendered off-screen (`gui.css` grid tracks now `minmax(0, 1fr)`).

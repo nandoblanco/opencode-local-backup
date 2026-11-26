@@ -41,31 +41,21 @@ This plugin started as a PowerShell script (`backup.ps1`) paired with a rule in 
 
 ## Installation
 
-### Option 1: One-Command Install (Recommended)
+### Option 1: OpenCode Plugin CLI (Recommended)
 
-Run the built-in installer to automatically register the server and TUI plugins in `~/.config/opencode/opencode.jsonc` and `~/.config/opencode/cli.json`:
-
-```sh
-npx @nandoblanco/opencode-local-backup install
-```
-
-Or set a custom workspace root directory for `.backups/` discovery during setup:
-
-```sh
-npx @nandoblanco/opencode-local-backup root "/path/to/workspace"
-```
-
-You can also install with OpenCode's native plugin CLI (because `package.json` exports both `.` and `./tui`, OpenCode loads both the server plugin and `/backups` TUI popup automatically):
+Install with OpenCode's native plugin CLI. OpenCode downloads the package from npm (or GitHub) into its own cache automatically and adds one entry to `~/.config/opencode/opencode.jsonc` that loads the server hook, tools, `/backups` TUI popup, and Desktop panel together:
 
 ```sh
 opencode plugin add @nandoblanco/opencode-local-backup
-# or directly from GitHub:
+# Auto-update on startup and every 24 hours:
+opencode plugin add @nandoblanco/opencode-local-backup@latest
+# Or install directly from GitHub:
 opencode plugin add github:nandoblanco/opencode-local-backup
 ```
 
 ### Option 2: Manual Configuration
 
-Add `@nandoblanco/opencode-local-backup` to the global `~/.config/opencode/opencode.jsonc`. OpenCode V2 loads the server, TUI, and Desktop parts from this single entry. The installer also writes `cli.json` for TUI setup; a separate manual entry there is not required:
+Add `@nandoblanco/opencode-local-backup` to `"plugins"` in the global `~/.config/opencode/opencode.jsonc` (or project `./opencode.jsonc` / `./.opencode/opencode.jsonc`). OpenCode fetches the npm package automatically and loads the server, TUI, and Desktop parts from this single entry (no manual `npm install` or separate `cli.json` entry is required):
 
 ```jsonc
 {
@@ -83,9 +73,19 @@ Add `@nandoblanco/opencode-local-backup` to the global `~/.config/opencode/openc
 }
 ```
 
-### From a Local Directory
+### Option 3: Built-in CLI Helper (`npx`)
 
-Clone this repository, run `npm ci` and `npm run build:gui`, then run `node ./index.js install` or reference the package directory in the global `opencode.jsonc`:
+Run the package CLI once via `npx` to register the plugin in `~/.config/opencode/opencode.jsonc` and initialize `~/.config/opencode/auto-backup.json`:
+
+```sh
+npx @nandoblanco/opencode-local-backup install
+# Optionally set a custom workspace root for .backups/ discovery:
+npx @nandoblanco/opencode-local-backup root "/path/to/workspace"
+```
+
+### Option 4: From a Local Directory
+
+Clone this repository, run `npm ci` and `npm run build:gui`, then reference the package directory in `opencode.jsonc` (or place the directory inside `~/.config/opencode/plugins/` or `.opencode/plugins/`):
 
 ```json
 {
@@ -303,7 +303,7 @@ Each snapshot's `.backup-meta.json` stores the file manifest used by `/backups` 
 ## CLI Commands
 
 ```sh
-# Install into OpenCode server + TUI config
+# Register in ~/.config/opencode/opencode.jsonc and initialize auto-backup.json
 npx @nandoblanco/opencode-local-backup install
 
 # List recent backups in the current project
@@ -328,7 +328,7 @@ npx @nandoblanco/opencode-local-backup prune . 30
 
 ## Configuration Options
 
-Settings are stored in `~/.config/opencode/auto-backup.json` (created automatically with `"retentionDays": 30, "debounceMs": 0, "rootDir": "", "dialogWidth": "80%"`) and can also be passed via `opencode.jsonc` / `cli.json` plugin options or environment variables:
+Settings are stored in `~/.config/opencode/auto-backup.json` (created automatically with `"retentionDays": 30, "debounceMs": 0, "rootDir": "", "dialogWidth": "80%"`) and can also be passed via `opencode.jsonc` plugin options or environment variables:
 
 ```json
 {
