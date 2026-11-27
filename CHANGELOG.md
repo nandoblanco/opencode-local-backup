@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4 (2026-11-26)
+
+- Refreshed `assets/screenshot.png` (OpenCode Desktop) and added `assets/screenshot-tui.png` (OpenCode TUI), embedding both side by side with full-size links and a Playwright capture note in `README.md`, and packaging `assets/screenshot-tui.png` in `package.json` `"files"`.
+
 ## 1.1.3 (2026-11-26)
 
 - Updated `installPlugin` (`index.js`) to write only to `opencode.jsonc` using OpenCode V2 object syntax (`{ "package", "options" }`) instead of duplicating entries into `cli.json` or emitting V1 tuple syntax, and standardized `README.md` to lead with `opencode plugin add`.
