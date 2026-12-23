@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.5 (2026-12-22)
+
+- Fixed first-click recovery when Solid defers missing-tab registration: retry after rendering, cancel on session/panel changes, and stop with a user-facing error if registration never completes. Tested extracted official host implementations from 2.4.1 through 2.4.6 in Chromium (`test/release-panel-compat.mjs`).
+
+- Register missing session tabs without requesting focus, then reopen the selected panel when Desktop 2.4.6 leaves both layout opening and `review.toggle` ineffective. Added fresh-tabless-session first-click and repeated-open regression coverage for all five sidebar plugins.
+
+- Worked around Desktop 2.4.6 preview sessions (where host `ctx.layout.open`/`toggle` leaves `#review-panel` hidden) by invoking `review.toggle` when `#review-panel` is `aria-hidden="true"` and closing via `ctx.layout.close` when toggling an already-visible preview panel, with Playwright regression coverage (`gui.tsx`, `dist/gui-experimental.cjs`, `test/panel-fallback.tsx`, `test/panel-fallback.mjs`).
+
+- Legacy GUI compatibility is verified through OpenCode Desktop 2.4.6. Desktop 2.6.0 and later require the `plugin.toml` Psychoscript GUI contract; the server and TUI entrypoints remain separate.
+
 ## 1.1.4 (2026-11-26)
 
 - Refreshed `assets/screenshot.png` (OpenCode Desktop) and added `assets/screenshot-tui.png` (OpenCode TUI), embedding both side by side with full-size links and a Playwright capture note in `README.md`, and packaging `assets/screenshot-tui.png` in `package.json` `"files"`.

@@ -1,4 +1,5 @@
-import { createRoot, createSignal, For, onCleanup } from "solid-js";
+import { createRoot, createSignal, For, onCleanup, startTransition } from "solid-js";
+import { createStore } from "solid-js/store";
 import { render } from "solid-js/web";
 import { Command, Panel, Slot, Style } from "@opencode/plugin/gui";
 import backup from "../gui";
@@ -14,9 +15,18 @@ const drafts: any[] = [];
 const copies: string[] = [];
 const toasts: any[] = [];
 const [session, setSession] = createSignal<any>();
+let previewSession = false;
+const [tabState, setTabState] = createStore({ missing: false });
+const [narrow, setNarrow] = createSignal(false);
+let sideOpened = false;
+let activePanelKey = "";
+const reviewToggleCalls: number[] = [];
+const tabOpenCalls: any[] = [];
 let closeDialog = () => {};
 let disposePanel = () => {};
 let searchDelayMs = 0;
+let registrationDelayFrames = 0;
+let ignoreRegistration = false;
 
 const mockSessions = [
   {
@@ -215,28 +225,76 @@ const ui = {
 const app = document.getElementById("app")!;
 app.insertAdjacentHTML(
   "beforeend",
-  '<style>#sidebar button{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border:none;border-radius:6px;background:transparent;color:#a1a1aa;font-size:13px;line-height:16px;text-align:left;white-space:nowrap;cursor:pointer}#sidebar button svg{width:16px;height:16px;flex-shrink:0}</style><header data-slot="titlebar-v2"><div><button aria-label="Search">Search</button></div></header><aside id="sidebar" style="display:flex;flex-direction:column;gap:4px;width:220px;padding:12px;background:#121216;color:#d4d4d8;"><button type="button" data-action="vertical-tabs-search"><div class="size-4 shrink-0 flex items-center justify-center"><svg data-slot="icon-svg" class="size-full" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></div><span class="min-w-0 truncate">Search sessions</span><span class="ms-auto"><kbd>Ctrl+K</kbd></span></button></aside><nav id="actions"></nav><div id="panel"></div>',
+  '<style>#sidebar button{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border:none;border-radius:6px;background:transparent;color:#a1a1aa;font-size:13px;line-height:16px;text-align:left;white-space:nowrap;cursor:pointer}#sidebar button svg{width:16px;height:16px;flex-shrink:0}</style><header data-slot="titlebar-v2"><div><button aria-label="Search">Search</button></div></header><aside id="sidebar" style="display:flex;flex-direction:column;gap:4px;width:220px;padding:12px;background:#121216;color:#d4d4d8;"><button type="button" data-action="vertical-tabs-search"><div class="size-4 shrink-0 flex items-center justify-center"><svg data-slot="icon-svg" class="size-full" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></div><span class="min-w-0 truncate">Search sessions</span><span class="ms-auto"><kbd>Ctrl+K</kbd></span></button></aside><nav id="actions"></nav><aside id="review-panel" aria-hidden="true"><div id="panel"></div></aside>',
 );
 const plugins: Record<string, any> = { backup };
 if (new URLSearchParams(location.search).has("suite")) {
-  const siblings = import.meta.glob("../../opencode-local-*/{gui,src/gui}.tsx");
-  for (const name of ["usage", "tokens", "search", "memory"]) {
-    const source = `../../opencode-local-${name}/${name === "memory" ? "gui.tsx" : "src/gui.tsx"}`;
+  const siblings = import.meta.glob(["../../opencode-local-*/{gui,src/gui}.tsx", "../../opencode-usage-balance/src/gui.tsx", "../../opencode-relay-orchestration/src/gui.tsx"]);
+  for (const name of ["usage", "tokens", "search", "memory", "editor", "relay"]) {
+    const source = name === "usage" ? "../../opencode-usage-balance/src/gui.tsx" : name === "relay" ? "../../opencode-relay-orchestration/src/gui.tsx" : `../../opencode-local-${name}/${name === "memory" || name === "editor" ? "gui.tsx" : "src/gui.tsx"}`;
     plugins[name] = (await siblings[source]() as any).default;
   }
 }
 for (const [name, plugin] of Object.entries(plugins)) {
   const ctx: any = {
-    id: name, ui, client, system: { copy: async (text: string) => { copies.push(text); } }, appearance: { mode: () => "dark" },
+    id: name, ui, client, options: { displayName: "DLab Balance" }, system: { copy: async (text: string) => { copies.push(text); } }, appearance: { mode: () => "dark" },
     sessions: { current: session }, servers: { list: () => [], get: () => undefined },
-    t: (key: string) => key, toast: { show: (value: any) => { toasts.push(value); if (value.actions) for (const action of value.actions) { const button = document.createElement("button"); button.textContent = action.label; button.onclick = () => action.run(); document.getElementById("actions")!.append(button); } else if (value.variant === "error") throw new Error(value.title); } },
+    tabs: { open: (...args: any[]) => {
+      if (args.length !== 1) throw new Error("Panel recovery must not request focus");
+      tabOpenCalls.push(args[0]);
+      if (ignoreRegistration) return;
+      let remaining = registrationDelayFrames;
+      function register() {
+        if (remaining-- > 0) { requestAnimationFrame(register); return; }
+        void startTransition(() => setTabState("missing", false));
+      }
+      register();
+    } },
+     t: (key: string) => key, toast: { show: (value: any) => { toasts.push(value); if (value.actions) for (const action of value.actions) { const button = document.createElement("button"); button.textContent = action.label; button.onclick = () => action.run(); document.getElementById("actions")!.append(button); } else if (value.variant === "error" && value.title !== "Unable to open panel") throw new Error(value.title); } },
+    commands: {
+      run: (id: string) => {
+        if (id !== "review.toggle") return false;
+        reviewToggleCalls.push(Date.now());
+        if (tabState.missing) return true;
+        const panel = document.getElementById("review-panel");
+        const next = panel?.getAttribute("aria-hidden") === "true";
+        panel?.setAttribute("aria-hidden", next ? "false" : "true");
+        if (!previewSession) sideOpened = next;
+        return true;
+      },
+    },
     layout: {
       draft: (value: any) => drafts.push(value),
-      state: () => "closed",
+      narrow,
+      side: {
+        opened: () => !previewSession && !tabState.missing && sideOpened,
+        toggle: () => {
+          if (previewSession || tabState.missing) return;
+          sideOpened = !sideOpened;
+          document.getElementById("review-panel")?.setAttribute("aria-hidden", sideOpened ? "false" : "true");
+        },
+      },
+      state: (key: string) => {
+        if (activePanelKey !== key) return "closed";
+        return !previewSession && !tabState.missing && sideOpened ? "visible" : "active";
+      },
       open: (key: string) => {
         calls.push(key);
+        activePanelKey = key;
+        if (!previewSession && !tabState.missing) {
+          sideOpened = true;
+          document.getElementById("review-panel")?.setAttribute("aria-hidden", "false");
+        }
         disposePanel();
-        disposePanel = render(() => panels.get(name).render({ session: session() }), document.getElementById("panel")!);
+        disposePanel = render(() => panels.get(name).render({ session: session(), screen: { file: { root: "/fixture", tree: { sync: async () => {}, list: () => [], state: () => ({ loaded: true }) } } } }), document.getElementById("panel")!);
+      },
+      close: (key: string) => {
+        if (activePanelKey === key) {
+          activePanelKey = "";
+          sideOpened = false;
+          document.getElementById("review-panel")?.setAttribute("aria-hidden", "true");
+          disposePanel();
+        }
       },
       toggle: (key: string) => ctx.layout.open(key),
     },
@@ -264,7 +322,7 @@ for (const [name, plugin] of Object.entries(plugins)) {
   createRoot(() => plugin.setup!(ctx));
   const button = document.createElement("button");
   button.textContent = name;
-  button.onclick = () => commands.get(`${name}:${name === "backup" ? "backups" : name}`).run();
+  button.onclick = () => commands.get(`${name}:${name === "backup" ? "backups" : name === "editor" ? "open" : name === "relay" ? "relay-status" : name}`).run();
   document.getElementById("actions")!.append(button);
 }
 const header = document.createElement("div");
@@ -272,8 +330,47 @@ header.id = "session-header";
 document.getElementById("actions")!.after(header);
 render(() => headerSlots.map(slot => slot.render()), header);
 (window as any).fallbackTest = {
-   commands, calls, drafts, copies, toasts,
+   commands, calls, drafts, copies, toasts, reviewToggleCalls, tabOpenCalls,
+   closePanel: () => { activePanelKey = ""; sideOpened = false; document.getElementById("review-panel")?.setAttribute("aria-hidden", "true"); },
+   setRegistration: (frames: number, ignore = false) => { registrationDelayFrames = frames; ignoreRegistration = ignore; },
+   setNarrow,
+   returnToSession: (value: any) => setSession(value),
   setSearchDelay: (ms: number) => { searchDelayMs = ms; },
-  activate: () => setSession({ id: "test", directory: "", server: { id: "test", client } }),
-  blank: () => { disposePanel(); setSession(undefined); },
+  activate: () => {
+    previewSession = false;
+    setTabState("missing", false);
+    sideOpened = false;
+    activePanelKey = "";
+    reviewToggleCalls.length = 0;
+    document.getElementById("review-panel")?.setAttribute("aria-hidden", "true");
+    setSession({ id: "test", directory: "", server: { id: "test", client } });
+  },
+  activatePreview: () => {
+    previewSession = true;
+    setTabState("missing", false);
+    sideOpened = false;
+    activePanelKey = "";
+    reviewToggleCalls.length = 0;
+    document.getElementById("review-panel")?.setAttribute("aria-hidden", "true");
+    setSession({ id: "preview-pinned", directory: "", server: { id: "test", client } });
+  },
+  activateTabless: () => {
+    previewSession = false;
+    setTabState("missing", true);
+    sideOpened = false;
+    activePanelKey = "";
+    reviewToggleCalls.length = 0;
+    tabOpenCalls.length = 0;
+    document.getElementById("review-panel")?.setAttribute("aria-hidden", "true");
+    setSession({ id: "tabless-pinned", tab: "", directory: "", server: { id: "test", client } });
+  },
+  blank: () => {
+    previewSession = false;
+    setTabState("missing", false);
+    sideOpened = false;
+    activePanelKey = "";
+    document.getElementById("review-panel")?.setAttribute("aria-hidden", "true");
+    disposePanel();
+    setSession(undefined);
+  },
 };

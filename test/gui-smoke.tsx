@@ -9,6 +9,7 @@ let disposeDialog = () => {};
 const ui = {
   Dialog: (props: any) => <section role="dialog" aria-label={props.title}><h1>{props.title}</h1>{props.children}{props.footer}</section>,
   Button: (props: any) => <button onClick={props.onClick} disabled={props.disabled}>{props.children}</button>,
+  IconButton: (props: any) => <button aria-label={props.label} onClick={props.onClick} disabled={props.disabled}>{props.label}</button>,
   Keybind: (props: any) => <kbd>{props.keys.join("+")}</kbd>,
   Menu: (props: any) => <button>{props.label}</button>,
 };

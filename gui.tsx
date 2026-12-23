@@ -9,7 +9,7 @@ import {
   type PluginContext,
   type UiMenuEntry,
 } from "@opencode/plugin/gui";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createComputed, createRoot, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import cssText from "./gui.css?inline";
 import {
   BackupRpc,
@@ -1095,13 +1095,77 @@ function openBackupPanel(ctx: PluginContext, initialQuery = "") {
     return;
   }
   backupFallbackDialog?.close();
+  const panelKey = `${ctx.id}:backups`;
   try {
     // Always select the tab so it becomes the focused panel even if another
     // panel (usage, search, memory) is already open.
-    ctx.layout.open(`${ctx.id}:backups`, session);
+    ctx.layout.open(panelKey, session);
+    ensureSidePanelVisible(ctx, panelKey, session);
   } catch {
     // Layout not ready; retry on next interaction.
   }
+}
+
+function ensureSidePanelVisible(
+  ctx: PluginContext,
+  panelKey: string,
+  session: NonNullable<ReturnType<PluginContext["sessions"]["current"]>>,
+) {
+  if (
+    typeof document === "undefined" ||
+    ctx.layout.narrow?.() ||
+    ctx.layout.side?.opened?.(session) ||
+    ctx.layout.state?.(panelKey, session) !== "active"
+  ) {
+    return;
+  }
+  if (document.getElementById("review-panel")?.getAttribute("aria-hidden") === "true") {
+    ctx.commands?.run?.("review.toggle");
+    if (!ctx.layout.side?.opened?.(session) && document.getElementById("review-panel")?.getAttribute("aria-hidden") === "true") {
+      ctx.tabs.open({ server: session.server.id, id: session.id });
+      // Tab registration commits in a Solid transition, not before tabs.open returns.
+      let frames = 60;
+      const debug = false;
+      let cancelled = false;
+      const dispose = createRoot((dispose) => {
+        createComputed(() => {
+          const current = ctx.sessions.current();
+          if (current?.id !== session.id || current.server.id !== session.server.id || ctx.layout.narrow() || ctx.layout.state(panelKey, session) !== "active") cancelled = true;
+        });
+        return dispose;
+      });
+      const reveal = () => {
+        const current = ctx.sessions.current();
+        if (cancelled || current?.id !== session.id || current.server.id !== session.server.id || ctx.layout.narrow?.() || ctx.layout.state(panelKey, session) !== "active") { dispose(); return; }
+        if (ctx.layout.side.opened(session) || document.getElementById("review-panel")?.getAttribute("aria-hidden") !== "true") { dispose(); return; }
+        ctx.layout.open(panelKey, session);
+        if (debug) console.log("[panel-recovery]", { remaining: frames, opened: ctx.layout.side.opened(session) });
+        if (ctx.layout.side.opened(session)) { dispose(); return; }
+        if (--frames) requestAnimationFrame(reveal);
+        else { dispose(); ctx.toast.show({ title: "Unable to open panel", description: "The session tab did not become ready. Try opening the panel again.", variant: "error" }); }
+      };
+      requestAnimationFrame(reveal);
+    }
+  }
+}
+
+function toggleBackupPanel(
+  ctx: PluginContext,
+  panelKey: string,
+  session: NonNullable<ReturnType<PluginContext["sessions"]["current"]>>,
+) {
+  if (
+    typeof document !== "undefined" &&
+    !ctx.layout.narrow?.() &&
+    !ctx.layout.side?.opened?.(session) &&
+    ctx.layout.state?.(panelKey, session) === "active" &&
+    document.getElementById("review-panel")?.getAttribute("aria-hidden") === "false"
+  ) {
+    ctx.layout.close?.(panelKey, session);
+    return;
+  }
+  ctx.layout.toggle(panelKey, session);
+  ensureSidePanelVisible(ctx, panelKey, session);
 }
 
 function createSpriteIcon(iconId: string, className?: string): SVGSVGElement {
@@ -1244,7 +1308,7 @@ export default Plugin.define({
           e.stopPropagation();
           const session = ctx.sessions.current();
           if (session) {
-            ctx.layout.toggle(panelTabKey, session);
+            toggleBackupPanel(ctx, panelTabKey, session);
           } else {
             openBackupPanel(ctx, "");
           }
@@ -1299,7 +1363,7 @@ export default Plugin.define({
         bind: "mod+alt+b",
         run() {
           if (session) {
-            ctx.layout.toggle(panelTabKey, session);
+            toggleBackupPanel(ctx, panelTabKey, session);
           } else {
             openBackupPanel(ctx, "");
           }
@@ -1321,7 +1385,7 @@ export default Plugin.define({
         run() {
           const current = ctx.sessions.current();
           if (current) {
-            ctx.layout.toggle(panelTabKey, current);
+            toggleBackupPanel(ctx, panelTabKey, current);
           } else {
             openBackupPanel(ctx, "");
           }

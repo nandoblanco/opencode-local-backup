@@ -9,6 +9,8 @@
 
 *Note: Previews were rendered in headless Chromium via Playwright from the plugin's actual Desktop (`dist/gui-experimental.cjs`) and TUI (`tui.ts`) UI code using synthetic fixture data and a simulated host frame, rather than captured from a live OpenCode window or terminal.*
 
+> **Compatibility notice:** The legacy Electron GUI bundle is verified with OpenCode Desktop 2.4.1 through 2.4.6. OpenCode Desktop 2.6.0 and later require the `plugin.toml` Psychoscript GUI contract and do not load this legacy `.cjs` GUI bundle. The server and TUI entrypoints remain available independently.
+
 ## OpenCode Desktop Support
 
 **Now available in OpenCode Desktop as well as the TUI.** Browse snapshots in a persistent Backups side panel (side-by-side at 640px and wider, or list-to-preview with a `Back` button in narrow panels), preview unified diffs, and restore files or prune old snapshots with confirmation, without a model turn. Press `Ctrl+Shift+B` to open or focus the panel, or `Ctrl+Alt+B` to toggle it. When no session is active, the manager opens in a fallback dialog.
